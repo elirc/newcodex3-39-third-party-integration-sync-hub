@@ -1,0 +1,56 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SyncStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+model IntegrationConnection {
+  id                 String       @id @default(cuid())
+  provider           String
+  accountExternalId  String
+  accessTokenCipher  String
+  refreshTokenCipher String
+  mappings           ExternalMapping[]
+  syncRuns           SyncRun[]
+  createdAt          DateTime     @default(now())
+}
+
+model ExternalMapping {
+  id           String                @id @default(cuid())
+  connectionId String
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  localId      String
+  externalId   String
+  resource     String
+
+  @@unique([connectionId, resource, externalId])
+}
+
+model SyncRun {
+  id           String                @id @default(cuid())
+  connectionId String
+  connection   IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  status       SyncStatus            @default(QUEUED)
+  cursor       String?
+  logs         Json
+  createdAt    DateTime              @default(now())
+}
+
+model Conflict {
+  id        String   @id @default(cuid())
+  resource  String
+  localId   String
+  externalId String
+  payload   Json
+  resolvedAt DateTime?
+}
